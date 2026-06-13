@@ -4,6 +4,7 @@ import com.example.taskmanager.domain.Task;
 import com.example.taskmanager.domain.TaskPriority;
 import com.example.taskmanager.domain.TaskStatus;
 import com.example.taskmanager.dto.CreateTaskRequest;
+import com.example.taskmanager.dto.ReplaceTaskRequest;
 import com.example.taskmanager.dto.TaskResponse;
 import com.example.taskmanager.dto.UpdateTaskRequest;
 import com.example.taskmanager.exception.TaskNotFoundException;
@@ -105,11 +106,33 @@ public class TaskService {
         return toResponse(task);
     }
 
+    @Transactional
+    public TaskResponse replaceTask(Long id, ReplaceTaskRequest request) {
+        Task task = taskRepository.findById(id).orElseThrow(() -> new TaskNotFoundException(id));
+
+        task.setTitle(request.title());
+        task.setDescription(request.description());
+        task.setStatus(request.status() != null ? request.status() : TaskStatus.TODO);
+        task.setPriority(request.priority() != null ? request.priority() : TaskPriority.MEDIUM);
+        task.setDueDate(request.dueDate());
+
+        meterRegistry.counter("tasks.replaced").increment();
+
+        return toResponse(task);
+    }
+
+    @Transactional
+    public TaskResponse updateTaskStatus(Long id, TaskStatus status) {
+        Task task = taskRepository.findById(id).orElseThrow(() -> new TaskNotFoundException(id));
+        task.setStatus(status);
+        meterRegistry.counter("tasks.status.updated", "status", status.name()).increment();
+        return toResponse(task);
+    }
+
+    @Transactional
     public void deleteTask(Long id) {
-        if (!taskRepository.existsById(id)) {
-            throw new TaskNotFoundException(id);
-        }
-        taskRepository.deleteById(id);
+        Task task = taskRepository.findById(id).orElseThrow(() -> new TaskNotFoundException(id));
+        taskRepository.delete(task);
         meterRegistry.counter("tasks.deleted").increment();
     }
 

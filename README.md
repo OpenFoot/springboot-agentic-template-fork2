@@ -58,10 +58,20 @@ curl -s "http://localhost:8080/tasks?status=TODO" | jq .
 # Get by id
 curl -s http://localhost:8080/tasks/1 | jq .
 
-# Update task
+# Partial update (PATCH)
 curl -s -X PATCH http://localhost:8080/tasks/1 \
   -H "Content-Type: application/json" \
   -d '{"status":"IN_PROGRESS"}' | jq .
+
+# Full replace (PUT) — title required
+curl -s -X PUT http://localhost:8080/tasks/1 \
+  -H "Content-Type: application/json" \
+  -d '{"title":"New title","priority":"URGENT","status":"IN_PROGRESS"}' | jq .
+
+# Update status only
+curl -s -X PATCH http://localhost:8080/tasks/1/status \
+  -H "Content-Type: application/json" \
+  -d '{"status":"CANCELLED"}' | jq .
 
 # Add tag
 curl -s -X POST http://localhost:8080/tasks/1/tags \
@@ -343,15 +353,25 @@ open build/reports/tests/test/index.html
 
 ## API reference
 
+All paths are proxied from `/api/tasks` (external) → `/tasks` (controller) via Nginx / Vite dev proxy.
+
 | Method | Path | Description |
 |---|---|---|
 | `POST` | `/tasks` | Create a task |
 | `GET` | `/tasks` | List tasks (optional `?status=` `?priority=`) |
 | `GET` | `/tasks/{id}` | Get task by ID |
-| `PATCH` | `/tasks/{id}` | Partial update (title, description, status, priority, dueDate) |
+| `PUT` | `/tasks/{id}` | Full replace (title required; status/priority/dueDate/description optional) |
+| `PATCH` | `/tasks/{id}` | Partial update (only provided fields change) |
+| `PATCH` | `/tasks/{id}/status` | Update status only |
 | `DELETE` | `/tasks/{id}` | Delete task |
 | `POST` | `/tasks/{id}/tags` | Add tag to task |
 | `DELETE` | `/tasks/{id}/tags/{tag}` | Remove tag from task |
 | `GET` | `/actuator/health` | Health check |
 | `GET` | `/actuator/prometheus` | Prometheus metrics endpoint |
 | `GET` | `/info` | App version info |
+
+### Enum values
+
+**TaskStatus:** `TODO` · `IN_PROGRESS` · `DONE` · `CANCELLED`
+
+**TaskPriority:** `LOW` · `MEDIUM` · `HIGH` · `URGENT`

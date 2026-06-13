@@ -1,4 +1,11 @@
-import type { CreateTaskRequest, TaskPriority, TaskResponse, TaskStatus, UpdateTaskRequest } from '../types/task'
+import type {
+  CreateTaskRequest,
+  ReplaceTaskRequest,
+  TaskPriority,
+  TaskResponse,
+  TaskStatus,
+  UpdateTaskRequest,
+} from '../types/task'
 
 const BASE = '/api'
 
@@ -38,6 +45,24 @@ export async function updateTask(id: number, body: UpdateTaskRequest): Promise<T
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
+  })
+  return handleResponse<TaskResponse>(res)
+}
+
+export async function replaceTask(id: number, body: ReplaceTaskRequest): Promise<TaskResponse> {
+  const res = await fetch(`${BASE}/tasks/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  return handleResponse<TaskResponse>(res)
+}
+
+export async function updateTaskStatus(id: number, status: TaskStatus): Promise<TaskResponse> {
+  const res = await fetch(`${BASE}/tasks/${id}/status`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status }),
   })
   return handleResponse<TaskResponse>(res)
 }

@@ -6,7 +6,9 @@ import com.example.taskmanager.domain.TaskPriority;
 import com.example.taskmanager.domain.TaskStatus;
 import com.example.taskmanager.dto.AddTagRequest;
 import com.example.taskmanager.dto.CreateTaskRequest;
+import com.example.taskmanager.dto.ReplaceTaskRequest;
 import com.example.taskmanager.dto.TaskResponse;
+import com.example.taskmanager.dto.UpdateStatusRequest;
 import com.example.taskmanager.dto.UpdateTaskRequest;
 import com.example.taskmanager.repository.TaskRepository;
 import java.util.List;
@@ -175,5 +177,58 @@ class TaskIntegrationTest {
     void get_unknown_task_id_returns_404() {
         ResponseEntity<String> response = restTemplate.getForEntity("/tasks/99999", String.class);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void replace_task_overwrites_fields() {
+        ResponseEntity<TaskResponse> created = restTemplate.postForEntity(
+                "/tasks", new CreateTaskRequest("Original", "old desc", TaskPriority.LOW, null), TaskResponse.class);
+        Long id = created.getBody().id();
+
+        ReplaceTaskRequest replace =
+                new ReplaceTaskRequest("Replaced", "new desc", TaskStatus.CANCELLED, TaskPriority.URGENT, null);
+
+        ResponseEntity<TaskResponse> response =
+                restTemplate.exchange("/tasks/" + id, HttpMethod.PUT, new HttpEntity<>(replace), TaskResponse.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody().title()).isEqualTo("Replaced");
+        assertThat(response.getBody().description()).isEqualTo("new desc");
+        assertThat(response.getBody().status()).isEqualTo(TaskStatus.CANCELLED);
+        assertThat(response.getBody().priority()).isEqualTo(TaskPriority.URGENT);
+    }
+
+    @Test
+    void update_task_status_returns_updated_status() {
+        ResponseEntity<TaskResponse> created = restTemplate.postForEntity(
+                "/tasks", new CreateTaskRequest("Status Task", null, TaskPriority.MEDIUM, null), TaskResponse.class);
+        Long id = created.getBody().id();
+
+        UpdateStatusRequest statusRequest = new UpdateStatusRequest(TaskStatus.IN_PROGRESS);
+
+        ResponseEntity<TaskResponse> response = restTemplate.exchange(
+                "/tasks/" + id + "/status", HttpMethod.PATCH, new HttpEntity<>(statusRequest), TaskResponse.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody().status()).isEqualTo(TaskStatus.IN_PROGRESS);
+    }
+
+    @Test
+    void create_task_with_urgent_priority_and_cancel_it() {
+        ResponseEntity<TaskResponse> created = restTemplate.postForEntity(
+                "/tasks", new CreateTaskRequest("Urgent Task", null, TaskPriority.URGENT, null), TaskResponse.class);
+
+        assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(created.getBody().priority()).isEqualTo(TaskPriority.URGENT);
+
+        Long id = created.getBody().id();
+        ResponseEntity<TaskResponse> cancelled = restTemplate.exchange(
+                "/tasks/" + id + "/status",
+                HttpMethod.PATCH,
+                new HttpEntity<>(new UpdateStatusRequest(TaskStatus.CANCELLED)),
+                TaskResponse.class);
+
+        assertThat(cancelled.getBody().status()).isEqualTo(TaskStatus.CANCELLED);
+        assertThat(cancelled.getBody().priority()).isEqualTo(TaskPriority.URGENT);
     }
 }
