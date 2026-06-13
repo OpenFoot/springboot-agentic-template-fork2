@@ -10,6 +10,7 @@ import com.example.taskmanager.domain.Task;
 import com.example.taskmanager.domain.TaskPriority;
 import com.example.taskmanager.domain.TaskStatus;
 import com.example.taskmanager.dto.CreateTaskRequest;
+import com.example.taskmanager.dto.ReplaceTaskRequest;
 import com.example.taskmanager.dto.TaskResponse;
 import com.example.taskmanager.dto.UpdateTaskRequest;
 import com.example.taskmanager.exception.TaskNotFoundException;
@@ -181,21 +182,75 @@ class TaskServiceTest {
 
     @Test
     void deleteTask_exists_deletesAndIncrementsCounter() {
-        when(taskRepository.existsById(1L)).thenReturn(true);
+        Task task = buildTask(1L, "To Delete", TaskStatus.TODO, TaskPriority.LOW);
+        when(taskRepository.findById(1L)).thenReturn(Optional.of(task));
 
         taskService.deleteTask(1L);
 
-        verify(taskRepository).deleteById(1L);
+        verify(taskRepository).delete(task);
         assertThat(meterRegistry.counter("tasks.deleted").count()).isEqualTo(1.0);
     }
 
     @Test
     void deleteTask_notFound_throwsTaskNotFoundException() {
-        when(taskRepository.existsById(99L)).thenReturn(false);
+        when(taskRepository.findById(99L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> taskService.deleteTask(99L))
                 .isInstanceOf(TaskNotFoundException.class)
                 .hasMessageContaining("99");
+    }
+
+    @Test
+    void replaceTask_overwritesAllFields() {
+        Task task = buildTask(1L, "Old Title", TaskStatus.TODO, TaskPriority.LOW);
+        when(taskRepository.findById(1L)).thenReturn(Optional.of(task));
+
+        ReplaceTaskRequest request =
+                new ReplaceTaskRequest("New Title", "New desc", TaskStatus.DONE, TaskPriority.URGENT, null);
+
+        TaskResponse response = taskService.replaceTask(1L, request);
+
+        assertThat(response.title()).isEqualTo("New Title");
+        assertThat(response.description()).isEqualTo("New desc");
+        assertThat(response.status()).isEqualTo(TaskStatus.DONE);
+        assertThat(response.priority()).isEqualTo(TaskPriority.URGENT);
+    }
+
+    @Test
+    void replaceTask_notFound_throwsTaskNotFoundException() {
+        when(taskRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> taskService.replaceTask(99L, new ReplaceTaskRequest("T", null, null, null, null)))
+                .isInstanceOf(TaskNotFoundException.class);
+    }
+
+    @Test
+    void replaceTask_defaultsPriorityToMediumAndStatusToTodoWhenNull() {
+        Task task = buildTask(1L, "T", TaskStatus.IN_PROGRESS, TaskPriority.HIGH);
+        when(taskRepository.findById(1L)).thenReturn(Optional.of(task));
+
+        TaskResponse response = taskService.replaceTask(1L, new ReplaceTaskRequest("New", null, null, null, null));
+
+        assertThat(response.status()).isEqualTo(TaskStatus.TODO);
+        assertThat(response.priority()).isEqualTo(TaskPriority.MEDIUM);
+    }
+
+    @Test
+    void updateTaskStatus_changesStatus() {
+        Task task = buildTask(1L, "T", TaskStatus.TODO, TaskPriority.MEDIUM);
+        when(taskRepository.findById(1L)).thenReturn(Optional.of(task));
+
+        TaskResponse response = taskService.updateTaskStatus(1L, TaskStatus.CANCELLED);
+
+        assertThat(response.status()).isEqualTo(TaskStatus.CANCELLED);
+    }
+
+    @Test
+    void updateTaskStatus_notFound_throwsTaskNotFoundException() {
+        when(taskRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> taskService.updateTaskStatus(99L, TaskStatus.DONE))
+                .isInstanceOf(TaskNotFoundException.class);
     }
 
     @Test
