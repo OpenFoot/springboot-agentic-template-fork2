@@ -4,8 +4,10 @@ import { useDeleteTask } from '../hooks/useTasks'
 import { StatusBadge } from './StatusBadge'
 import { PriorityBadge } from './PriorityBadge'
 import { TagBadge } from './TagBadge'
+import { LabelBadge } from './LabelBadge'
 import { EditTaskModal } from './EditTaskModal'
 import { TaskDetailPanel } from './TaskDetailPanel'
+import { useTaskLabels } from '../hooks/useLabels'
 
 interface TaskCardProps {
   task: TaskResponse
@@ -15,6 +17,7 @@ export function TaskCard({ task }: TaskCardProps) {
   const [showDetail, setShowDetail] = useState(false)
   const [showEdit, setShowEdit] = useState(false)
   const deleteTask = useDeleteTask()
+  const { data: taskLabels } = useTaskLabels(task.id)
 
   function handleDelete() {
     if (window.confirm(`Delete "${task.title}"?`)) {
@@ -70,6 +73,14 @@ export function TaskCard({ task }: TaskCardProps) {
           <div className="flex flex-wrap gap-1">
             {task.tags.map((tag) => (
               <TagBadge key={tag} tag={tag} />
+            ))}
+          </div>
+        )}
+
+        {taskLabels && taskLabels.length > 0 && (
+          <div className="flex flex-wrap gap-1">
+            {taskLabels.map((label) => (
+              <LabelBadge key={label.id} label={label} />
             ))}
           </div>
         )}

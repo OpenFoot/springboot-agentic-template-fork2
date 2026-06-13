@@ -1,0 +1,8 @@
+-- V3: No schema change required.
+-- V2 already defines the authoritative schema for labels and task_labels:
+--   - labels table with BIGSERIAL PK, unique name, optional color, created_at.
+--   - task_labels join table with composite PK (task_id, label_id),
+--     FK references with ON DELETE CASCADE, and indexes on both FK columns.
+-- The equals/hashCode contract on the Label entity relies on the natural key
+-- (name), which is enforced at the DB level by the UNIQUE constraint on
+-- labels.name introduced in V2. No additional DDL is needed.
